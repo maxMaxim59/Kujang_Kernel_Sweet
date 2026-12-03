@@ -374,6 +374,9 @@ static inline ssize_t kp_mode_store(struct kobject *kobj,
 		return ret;
 	}
 
+	/* Sysfs writes (tile/app) must fire the same event as kp_set_mode(). */
+	kp_trigger_mode_change_event();
+
 	return count;
 }
 
@@ -383,19 +386,25 @@ static struct kobj_attribute kp_mode_attribute =
 /*
  * KProfiles -> CPU governor mapping.
  *
- * Disabled leaves the ROM's default governor in place; KProfiles only
- * takes over the scheduler when it is actually enabled.
+ * Disabled leaves the ROM's default governor in place. The other modes
+ * select their governor explicitly, so a transition such as
+ * Performance -> Balanced cannot leave the previous governor active.
  *
- *   0 (Disabled)   -> NULL, leave governor as the ROM set it
- *   1 (Battery)    -> NULL, ROM keeps its governor
- *   2 (Balanced)   -> NULL, ROM keeps its governor
+ * All transitions must be deterministic: a toggle from Performance
+ * (vorpal) to any lower mode has to restore the ROM default governor.
+ * The ROM default is schedutil, so modes 0/1/2 all select it explicitly.
+ * Screen-off is handled separately in kp_switch_governors().
+ *
+ *   0 (Disabled)   -> schedutil (ROM default)
+ *   1 (Battery)    -> schedutil (ROM default, smooth)
+ *   2 (Balanced)   -> schedutil
  *   3 (Performance)-> vorpal
  */
 #ifdef CONFIG_CPU_FREQ
 static const char *kp_governor_map[] = {
-	[0] = NULL,
-	[1] = NULL,
-	[2] = NULL,
+	[0] = "schedutil",
+	[1] = "schedutil",
+	[2] = "schedutil",
 	[3] = "vorpal",
 };
 
@@ -422,6 +431,15 @@ static void kp_switch_governors(unsigned int mode)
 	 * or init script sets at boot.
 	 */
 	gov = kp_governor_map[mode];
+#ifdef CONFIG_AUTO_KPROFILES
+	/*
+	 * Screen-off always drops to powersave regardless of the selected
+	 * profile. Battery itself stays on the ROM governor while the screen
+	 * is on (no 300 MHz lock), but standby still saves power.
+	 */
+	if (!screen_on && auto_kp)
+		gov = "powersave";
+#endif
 	if (!gov)
 		return;
 
