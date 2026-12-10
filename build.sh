@@ -15,7 +15,7 @@ IMG_DIR="$KERNEL_DIR"/out/arch/arm64/boot
 DEFCONFIG=vendor/sweet_defconfig
 
 # Set common environment
-export KBUILD_BUILD_USER="Kujang Project"
+export KBUILD_BUILD_USER="builder"
 
 #
 # Set if do you use GCC or clang compiler
@@ -163,10 +163,10 @@ clone() {
 # Set function for naming zip file
 set_naming() {
 	if [ -d "$KERNEL_DIR"/KernelSU ]; then
-		KERNEL_NAME="Kujang-Beta-sweet-ksu-$ZIP_DATE"
+		KERNEL_NAME="oplus-Ports-MaxMaxim59-sweet-ksu-$ZIP_DATE"
 		export ZIP_NAME="$KERNEL_NAME.zip"
 	else
-		KERNEL_NAME="Kujang-Beta-sweet-$ZIP_DATE"
+		KERNEL_NAME="oplus-Ports-MaxMaxim59-sweet-$ZIP_DATE"
 		export ZIP_NAME="$KERNEL_NAME.zip"
 	fi
 }

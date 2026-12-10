@@ -1,4 +1,4 @@
-name: Kujang
+name: oplus-Ports
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ jobs:
 
       - name: ⏰ Prepare Environment
         run: |
-          sudo ln -sf /usr/share/zoneinfo/Asia/Jakarta /etc/localtime
+          sudo ln -sf /usr/share/zoneinfo/America/Argentina/Buenos_Aires /etc/localtime
           sudo apt update -y
           sudo apt install -y bc cpio flex bison git python-is-python3 tar aria2 perl wget curl lz4 libssl-dev libxml2
 
@@ -35,8 +35,8 @@ jobs:
           git clone --depth=1 -b main https://github.com/greenforce-project/gcc-arm64 gcc64
           git clone --depth=1 -b main https://github.com/greenforce-project/gcc-arm gcc32
 
-          echo "BUILD_TIME=$(TZ=Asia/Jakarta date '+%d%m%Y-%H%M')" >> "$GITHUB_ENV"
-          echo "BUILD_DATE=\"$(TZ=Asia/Jakarta date '+%b %d %Y')\"" >> "$GITHUB_ENV"
+          echo "BUILD_TIME=$(TZ=America/Argentina/Buenos_Aires date '+%d%m%Y-%H%M')" >> "$GITHUB_ENV"
+          echo "BUILD_DATE=\"$(TZ=America/Argentina/Buenos_Aires date '+%b %d %Y')\"" >> "$GITHUB_ENV"
           echo "CLANG_PATH=$GITHUB_WORKSPACE/clang" >> "$GITHUB_ENV"
           echo "GCC64_PATH=$GITHUB_WORKSPACE/gcc64" >> "$GITHUB_ENV"
           echo "GCC32_PATH=$GITHUB_WORKSPACE/gcc32" >> "$GITHUB_ENV"
@@ -57,8 +57,8 @@ jobs:
         run: |
           export PATH="$CLANG_PATH/bin:$GCC64_PATH/bin:$GCC32_PATH/bin:$PATH"
 
-          export KBUILD_BUILD_USER=Kujang
-          export KBUILD_BUILD_HOST=Kujang-Project
+          export KBUILD_BUILD_USER=builder
+          export KBUILD_BUILD_HOST=buildhost
           export KBUILD_COMPILER_STRING="$CLANG_PATH/bin/clang"
           export CFLAGS_EXTRA="-DBUILD_DATE=$BUILD_DATE"
 
@@ -74,7 +74,7 @@ jobs:
       - name: 💾 Upload Config
         uses: actions/upload-artifact@v7
         with:
-          name: Kujang${{ matrix.build_type }}-${{ env.BUILD_TIME }}
+          name: oplus-Ports_Config_${{ matrix.build_type }}-${{ env.BUILD_TIME }}
           path: out/sweet_defconfig.txt
 
       - name: 📦 Build 90Hz DTBO
@@ -90,8 +90,8 @@ jobs:
 
           export PATH="$CLANG_PATH/bin:$GCC64_PATH/bin:$GCC32_PATH/bin:$PATH"
 
-          export KBUILD_BUILD_USER=Kujang
-          export KBUILD_BUILD_HOST=Kujang-Project
+          export KBUILD_BUILD_USER=builder
+          export KBUILD_BUILD_HOST=buildhost
           export KBUILD_COMPILER_STRING="$CLANG_PATH/bin/clang"
           export CFLAGS_EXTRA="-DBUILD_DATE=$BUILD_DATE"
 
@@ -110,6 +110,7 @@ jobs:
       - name: 📂 Prepare AnyKernel3
         run: |
           git clone --depth=1 -b Kujang-Kernel https://github.com/Kujang-Kernel/Anykernel3.git AnyKernel3
+          sed -i "s/^kernel.string=.*/kernel.string=oplus-Ports Kernel by MaxMaxim59/" AnyKernel3/anykernel.sh
 
           cp out/arch/arm64/boot/Image.gz AnyKernel3/
           cp out/arch/arm64/boot/dtbo.img AnyKernel3/
@@ -117,13 +118,13 @@ jobs:
 
           cp "$RUNNER_TEMP/dtbo-90hz.img" AnyKernel3/dtbo-90hz.img
 
-          (cd AnyKernel3 && zip -r "../Kujang_${{ matrix.build_type }}-${{ github.ref_name }}-${BUILD_TIME}.zip" . -x ".git/*")
+          (cd AnyKernel3 && zip -r "../oplus-Ports-MaxMaxim59_${{ matrix.build_type }}-${{ github.ref_name }}-${BUILD_TIME}.zip" . -x ".git/*")
 
       - name: 📤 Upload Flashable ZIP
         uses: actions/upload-artifact@v7
         with:
-          name: Kujang_${{ matrix.build_type }}-${{ github.ref_name }}-${{ env.BUILD_TIME }}
-          path: Kujang_*.zip
+          name: oplus-Ports-MaxMaxim59_${{ matrix.build_type }}-${{ github.ref_name }}-${{ env.BUILD_TIME }}
+          path: oplus-Ports-*.zip
           if-no-files-found: error
 
 
