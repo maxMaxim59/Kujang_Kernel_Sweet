@@ -1225,7 +1225,7 @@ static int smb5_usb_get_prop(struct power_supply *psy,
 		val->intval = get_effective_result(chg->usb_icl_votable);
 		break;
 	case POWER_SUPPLY_PROP_TYPE:
-		val->intval = POWER_SUPPLY_TYPE_USB_PD;
+		val->intval = chg->usb_psy_desc.type;
 		break;
 	case POWER_SUPPLY_PROP_REAL_TYPE:
 		val->intval = chg->real_charger_type;
@@ -2169,8 +2169,12 @@ static int smb5_batt_get_prop(struct power_supply *psy,
 		rc = smblib_get_prop_batt_present(chg, val);
 		break;
 	case POWER_SUPPLY_PROP_CHARGING_ENABLED:
-		val->intval = !get_effective_result(chg->chg_disable_votable);
-		power_supply_changed(chg->batt_psy);
+		{
+			bool prev = get_effective_result(chg->chg_disable_votable);
+			val->intval = !get_effective_result(chg->chg_disable_votable);
+			if (prev != (bool)get_effective_result(chg->chg_disable_votable))
+				power_supply_changed(chg->batt_psy);
+		}
 		break;
 	case POWER_SUPPLY_PROP_INPUT_SUSPEND:
 		rc = smblib_get_prop_input_suspend(chg, val);
