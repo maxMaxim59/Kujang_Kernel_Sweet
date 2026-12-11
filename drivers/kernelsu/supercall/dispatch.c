@@ -935,6 +935,15 @@ out:
 }
 
 // IOCTL handlers mapping table
+static int do_check_fastbootd(void __user *arg)
+{
+	struct ksu_check_fastbootd_cmd cmd = { .requested = 0 };
+
+	if (copy_to_user(arg, &cmd, sizeof(cmd)))
+		return -EFAULT;
+	return 0;
+}
+
 static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
 	{ .cmd = KSU_IOCTL_GRANT_ROOT, .name = "GRANT_ROOT", .handler = do_grant_root, .perm_check = allowed_for_su  },
 	{ .cmd = KSU_IOCTL_GET_INFO, .name = "GET_INFO", .handler = do_get_info, .perm_check = always_allow },
@@ -961,6 +970,9 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
 	{ .cmd = KSU_IOCTL_GET_SULOG_FD, .name = "GET_SULOG_FD", .handler = do_get_sulog_fd, .perm_check = only_root },
 	{ .cmd = KSU_IOCTL_DISABLE_ESCAPE_TO_ROOT, .name = "DISABLE_ESCAPE_TO_ROOT", .handler = do_disable_escape_to_root, .perm_check = only_root, .allow_su_session = true },
 	{ .cmd = KSU_IOCTL_LOOKUP_SYMBOLS, .name = "LOOKUP_SYMBOLS", .handler = do_lookup_symbols, .perm_check = only_root },
+	{ .cmd = KSU_IOCTL_CHECK_FASTBOOTD, .name = "CHECK_FASTBOOTD", .handler = do_check_fastbootd, .perm_check = only_root },
+	{ .cmd = KSU_IOCTL_GET_UID_POLICY_SNAPSHOT, .name = "GET_UID_POLICY_SNAPSHOT", .handler = ksu_uid_policy_get_snapshot, .perm_check = manager_or_root },
+	{ .cmd = KSU_IOCTL_GET_UID_POLICY_EVENT_FD, .name = "GET_UID_POLICY_EVENT_FD", .handler = ksu_uid_policy_get_event_fd, .perm_check = manager_or_root },
 	{ .cmd = KSU_IOCTL_GET_HOOK_MODE, .name = "GET_HOOK_MODE", .handler = do_get_hook_mode, .perm_check = manager_or_root },
 	{ .cmd = KSU_IOCTL_GET_VERSION_TAG, .name = "GET_VERSION_TAG", .handler = do_get_version_tag, .perm_check = manager_or_root },
 	{ .cmd = KSU_IOCTL_HOOK_TYPE, .name = "HOOK_TYPE", .handler = do_get_hook_type, .perm_check = manager_or_root },

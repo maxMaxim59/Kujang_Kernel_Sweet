@@ -194,8 +194,11 @@ out:
 		default_non_root_profile.umount_modules = profile->nrp_config.profile.umount_modules;
 	}
 
+	ksu_uid_policy_changed();
 out_unlock:
 	mutex_unlock(&allowlist_mutex);
+	if (!result)
+		ksu_uid_policy_notify();
 	return result;
 }
 
@@ -276,6 +279,60 @@ bool ksu_uid_should_umount(uid_t uid)
 	if (profile)
 		ksu_put_app_profile(profile);
 	return res;
+}
+
+int ksu_get_uid_policy_snapshot(struct ksu_get_uid_policy_snapshot_cmd *cmd,
+				struct ksu_uid_policy *entries)
+{
+	struct perm_data *p;
+	u32 count = 0;
+	int bucket;
+
+	mutex_lock(&allowlist_mutex);
+	hash_for_each(allow_list, bucket, p, list) {
+		uid_t uid = p->profile.curr_uid;
+		bool allow_su;
+		bool umount_modules;
+
+		if (uid == KSU_APP_PROFILE_PRESERVE_UID)
+			continue;
+
+		if (forbid_system_uid(uid))
+			allow_su = false;
+		else if (unlikely(is_uid_manager(uid)))
+			allow_su = true;
+		else if (allow_shell && uid == SHELL_UID)
+			allow_su = true;
+		else
+			allow_su = p->profile.allow_su;
+
+		if (likely(ksu_is_manager_appid_valid()) &&
+		    unlikely(ksu_get_manager_appid() == uid % PER_USER_RANGE))
+			umount_modules = false;
+		else if (allow_su)
+			umount_modules = false;
+		else if (p->profile.nrp_config.use_default)
+			umount_modules = default_non_root_profile.umount_modules;
+		else
+			umount_modules = p->profile.nrp_config.profile.umount_modules;
+
+		if (count < cmd->capacity) {
+			entries[count] = (struct ksu_uid_policy){
+				.uid = uid,
+				.allow_su = allow_su,
+				.umount_modules = umount_modules,
+				.reserved = 0,
+			};
+		}
+		count++;
+	}
+	cmd->generation = ksu_uid_policy_generation();
+	cmd->count = count;
+	cmd->manager_appid = ksu_is_manager_appid_valid() ? ksu_get_manager_appid() : 0xffffffffU;
+	cmd->default_umount_modules = default_non_root_profile.umount_modules;
+	mutex_unlock(&allowlist_mutex);
+
+	return count > cmd->capacity ? -ENOSPC : 0;
 }
 
 void ksu_put_app_profile(struct app_profile *profile)

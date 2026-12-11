@@ -6,7 +6,8 @@
 // 4: add KSU_GET_INFO_FLAG_BUNDLED
 // 5: add EVENT_SERVICES with a start/skip result
 // 6: add KSU_IOCTL_LOOKUP_SYMBOLS and KSU_GET_INFO_FLAG_PREINIT; modules.rc and preinit may live under /metadata/vold/ksu
-#define KERNEL_SU_UAPI_VERSION 6
+// 7: UID policy snapshots and change notifications
+#define KERNEL_SU_UAPI_VERSION 7
 
 /* Magic numbers for reboot hook to install fd */
 #define KSU_INSTALL_MAGIC1 0xDEADBEEF
@@ -234,6 +235,40 @@ struct ksu_lookup_symbols_cmd {
 #define KSU_IOCTL_SET_INIT_PGRP			_IO('K', 19)
 #define KSU_IOCTL_GET_SULOG_FD			_IOW('K', 20, struct ksu_get_sulog_fd_cmd)
 #define KSU_IOCTL_DISABLE_ESCAPE_TO_ROOT	_IO('K', 21)
+struct ksu_check_fastbootd_cmd {
+	__u8 requested; /* Output: true if fastbootd rescue was requested */
+};
+
+struct ksu_uid_policy {
+	__u32 uid;
+	__u8 allow_su;
+	__u8 umount_modules;
+	__u16 reserved;
+};
+
+struct ksu_get_uid_policy_snapshot_cmd {
+	__aligned_u64 entries;
+	__aligned_u64 generation;
+	__u32 capacity;
+	__u32 count;
+	__u32 manager_appid;
+	__u8 default_umount_modules;
+	__u8 reserved[3];
+};
+
+struct ksu_get_uid_policy_event_fd_cmd {
+	__aligned_u64 generation;
+	__u32 flags;
+	__u32 reserved;
+};
+
+struct ksu_uid_policy_event {
+	__aligned_u64 generation;
+};
+
+#define KSU_IOCTL_CHECK_FASTBOOTD		_IOC(_IOC_READ, 'K', 34, 0)
+#define KSU_IOCTL_GET_UID_POLICY_SNAPSHOT	_IOWR('K', 35, struct ksu_get_uid_policy_snapshot_cmd)
+#define KSU_IOCTL_GET_UID_POLICY_EVENT_FD	_IOW('K', 36, struct ksu_get_uid_policy_event_fd_cmd)
 #define KSU_IOCTL_LOOKUP_SYMBOLS		_IOW('K', 22, struct ksu_lookup_symbols_cmd)
 
 /*version and hook */
