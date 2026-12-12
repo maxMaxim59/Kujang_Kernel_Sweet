@@ -862,6 +862,7 @@ static int do_disable_escape_to_root(void __user *arg)
  * the module ELF itself.
  */
 static int do_lookup_symbols(void __user *arg)
+
 {
 	struct ksu_lookup_symbols_cmd cmd;
 	const u64 __user *unames;
@@ -934,6 +935,12 @@ out:
 	return ret;
 }
 
+#include "policy/uid_policy.h"
+
+static int do_check_fastbootd(void __user *arg) { return -ENOSYS; }
+static int do_get_uid_policy_snapshot(void __user *arg) { return ksu_uid_policy_get_snapshot(arg); }
+static int do_get_uid_policy_event_fd(void __user *arg) { return ksu_uid_policy_get_event_fd(arg); }
+
 // IOCTL handlers mapping table
 static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
 	{ .cmd = KSU_IOCTL_GRANT_ROOT, .name = "GRANT_ROOT", .handler = do_grant_root, .perm_check = allowed_for_su  },
@@ -967,6 +974,9 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
 	{ .cmd = KSU_IOCTL_GET_FULL_VERSION, .name = "GET_FULL_VERSION", .handler = do_get_full_version, .perm_check = always_allow },
 	{ .cmd = KSU_IOCTL_GET_FULL_VERSION_FINASU, .name = "GET_FULL_VERSION_FINASU", .handler = do_get_full_version_finasu, .perm_check = always_allow },
 	{ .cmd = KSU_IOCTL_GET_MANAGERS, .name = "GET_MANAGERS", .handler = do_get_managers, .perm_check = manager_or_root },
+	{ .cmd = KSU_IOCTL_CHECK_FASTBOOTD, .name = "CHECK_FASTBOOTD", .handler = do_check_fastbootd, .perm_check = only_root },
+	{ .cmd = KSU_IOCTL_GET_UID_POLICY_SNAPSHOT, .name = "GET_UID_POLICY_SNAPSHOT", .handler = do_get_uid_policy_snapshot, .perm_check = manager_or_root },
+	{ .cmd = KSU_IOCTL_GET_UID_POLICY_EVENT_FD, .name = "GET_UID_POLICY_EVENT_FD", .handler = do_get_uid_policy_event_fd, .perm_check = manager_or_root },
 	{ .cmd = 0, .name = NULL, .handler = NULL, .perm_check = NULL } // Sentinel
 };
 

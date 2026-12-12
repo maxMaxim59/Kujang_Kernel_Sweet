@@ -3,6 +3,7 @@
 obj-$(CONFIG_KSU) := kernelsu.o
 kernelsu-y := ksu.o
 
+CFLAGS_ksu.o += -I$(srctree)/drivers/kernelsu/include
 CFLAGS_ksu.o += -I$(srctree)/security/selinux -I$(srctree)/security/selinux/include
 CFLAGS_ksu.o += -I$(objtree)/security/selinux
 
@@ -23,7 +24,7 @@ KSU_VERSION_FULL := $(KSU_VERSION_TAG)-$(KSU_VERSION)
 KSU_KSUN_OFFSET := 670
 KSU_BKSU_OFFSET := 2575
 KSU_KAZESU_OFFSET := 2410
-KSU_FINASU_OFFSET := 500
+KSU_FINASU_OFFSET := 847
 KSU_SUKISU_OFFSET := 2350
 
 # KernelSU-Next
@@ -43,7 +44,7 @@ KSU_KAZESU_VERSION_FULL := $(KSU_KAZESU_TAG)-$(KSU_KAZESU_VERSION)
 
 # FinaSU
 KSU_FINASU_VERSION := $(shell echo $$(($(KSU_VERSION) + $(KSU_FINASU_OFFSET))))
-KSU_FINASU_TAG := v1.8.3
+KSU_FINASU_TAG := v2.4.0
 KSU_FINASU_VERSION_FULL := $(KSU_FINASU_TAG)-$(KSU_FINASU_VERSION)
 
 # SukiSU

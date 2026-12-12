@@ -77,6 +77,75 @@ static inline bool forbid_system_uid(uid_t uid)
 	return uid < SHELL_UID && uid != SYSTEM_UID;
 }
 
+
+static bool uid_policy_allow_su(uid_t uid, const struct app_profile *profile)
+{
+	if (forbid_system_uid(uid))
+		return false;
+	if (unlikely(is_uid_manager(uid)))
+		return true;
+	if (unlikely(allow_shell) && uid == SHELL_UID)
+		return true;
+	return profile && profile->allow_su;
+}
+
+static bool uid_policy_should_umount(uid_t uid, const struct app_profile *profile)
+{
+	if (likely(ksu_is_manager_appid_valid()) && unlikely(ksu_get_manager_appid() == uid % PER_USER_RANGE))
+		return false;
+#ifdef CONFIG_KSU_DISABLE_POLICY
+	return !uid_policy_allow_su(uid, profile);
+#else
+	if (!profile)
+		return READ_ONCE(default_non_root_profile.umount_modules);
+	if (profile->allow_su)
+		return false;
+	if (profile->nrp_config.use_default)
+		return READ_ONCE(default_non_root_profile.umount_modules);
+	return profile->nrp_config.profile.umount_modules;
+#endif
+}
+
+static bool default_uid_policy_umount(void)
+{
+#ifdef CONFIG_KSU_DISABLE_POLICY
+	return true;
+#else
+	return READ_ONCE(default_non_root_profile.umount_modules);
+#endif
+}
+
+int ksu_get_uid_policy_snapshot(struct ksu_get_uid_policy_snapshot_cmd *cmd,
+				struct ksu_uid_policy *entries)
+{
+	struct perm_data *p;
+	u32 count = 0;
+	int bucket;
+
+	mutex_lock(&allowlist_mutex);
+	hash_for_each (allow_list, bucket, p, list) {
+		uid_t uid = p->profile.curr_uid;
+
+		if (uid == KSU_APP_PROFILE_PRESERVE_UID)
+			continue;
+		if (count < cmd->capacity) {
+			entries[count] = (struct ksu_uid_policy){
+				.uid = uid,
+				.allow_su = uid_policy_allow_su(uid, &p->profile),
+				.umount_modules = uid_policy_should_umount(uid, &p->profile),
+			};
+		}
+		count++;
+	}
+	cmd->generation = ksu_uid_policy_generation();
+	cmd->count = count;
+	cmd->manager_appid = ksu_get_manager_appid();
+	cmd->default_umount_modules = default_uid_policy_umount();
+	mutex_unlock(&allowlist_mutex);
+
+	return count > cmd->capacity ? -ENOSPC : 0;
+}
+
 static bool profile_valid(struct app_profile *profile)
 {
 	if (!profile) {
@@ -195,6 +264,10 @@ out:
 	}
 
 out_unlock:
+	if (result == 0) {
+		ksu_uid_policy_changed();
+		ksu_uid_policy_notify();
+	}
 	mutex_unlock(&allowlist_mutex);
 	return result;
 }
