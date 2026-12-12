@@ -779,10 +779,17 @@ static int symbol_valid(struct sym_entry *s)
 	if (symbol_prefix_char && *sym_name == symbol_prefix_char)
 		sym_name++;
 
-	if (ksu_susfs_symbol_hide)
-		for (p = ksu_susfs_prefixes; *p; p++)
-			if (!strcmp(sym_name, *p))
+	if (ksu_susfs_symbol_hide) {
+		if (strstr(sym_name, "ksu_") || strstr(sym_name, "susfs") ||
+		    strstr(sym_name, "selinux_hide") || strstr(sym_name, "escape_to_root"))
+			return 0;
+		for (p = ksu_susfs_prefixes; *p; p++) {
+			size_t len = strlen(*p);
+			if (!strncmp(sym_name, *p, len) &&
+			    (sym_name[len] == '\0' || sym_name[len] == '.'))
 				return 0;
+		}
+	}
 
 
 	/* if --all-symbols is not specified, then symbols outside the text
