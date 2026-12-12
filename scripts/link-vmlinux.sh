@@ -228,9 +228,10 @@ kallsyms()
 
 	if [ -n "${CONFIG_KALLSYMS_ALL}" ]; then
 		kallsymopt="${kallsymopt} --all-symbols"
+	fi
+
 	if [ -n "${CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS}" ]; then
 		kallsymopt="${kallsymopt} --ksu-susfs-symbol-hide"
-	fi
 	fi
 
 	if [ -n "${CONFIG_KALLSYMS_ABSOLUTE_PERCPU}" ]; then
