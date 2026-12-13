@@ -1032,9 +1032,6 @@ static int usbpd_pm_fc2_charge_algo(struct usbpd_pm *pdpm)
 
 	pr_info("steps: %d, pdpm->request_voltage: %d\n", steps, pdpm->request_voltage);
 
-	if (pdpm->apdo_max_volt == PPS_VOL_MAX)
-
-		pdpm->apdo_max_volt = pdpm->apdo_max_volt - PPS_VOL_HYS;
 	if (pdpm->request_voltage > pdpm->apdo_max_volt)
 		pdpm->request_voltage = pdpm->apdo_max_volt;
 
