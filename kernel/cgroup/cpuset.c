@@ -1591,8 +1591,7 @@ static void cpuset_attach(struct cgroup_taskset *tset)
 
 		cpuset_change_task_nodemask(task, &cpuset_attach_nodemask_to);
 		cpuset_update_task_spread_flag(cs, task);
-		if (is_top_app)
-			kp_game_notify_top_app(task);
+		kp_game_notify_cgroup(task, is_top_app);
 	}
 
 	/*

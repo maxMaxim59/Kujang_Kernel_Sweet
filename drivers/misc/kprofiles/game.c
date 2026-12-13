@@ -10,6 +10,7 @@
 #include <linux/mutex.h>
 #include <linux/string.h>
 #include <linux/mm.h>
+#include <linux/jiffies.h>
 #include <linux/sched/task.h>
 #include <linux/workqueue.h>
 #include <linux/sysfs.h>
@@ -36,10 +37,12 @@ static unsigned int game_count;
 static bool game_auto_enabled = true;
 static bool game_active;
 static unsigned int prev_kp_mode;
+static struct task_struct *active_game_task;
 
 struct kp_check_work {
-	struct work_struct work;
+	struct delayed_work dwork;
 	struct task_struct *task;
+	bool is_top_app;
 };
 
 static const char * const default_games[] = {
@@ -187,65 +190,130 @@ static void kp_game_clear_locked(void)
 	game_count = 0;
 }
 
+static void kp_game_drop_active_locked(void)
+{
+	if (active_game_task) {
+		put_task_struct(active_game_task);
+		WRITE_ONCE(active_game_task, NULL);
+	}
+	game_active = false;
+}
+
 static void kp_game_work_fn(struct work_struct *w)
 {
-	struct kp_check_work *cw = container_of(w, struct kp_check_work, work);
+	struct kp_check_work *cw =
+		container_of(to_delayed_work(w), struct kp_check_work, dwork);
+	struct task_struct *task = cw->task;
+	bool is_top_app = cw->is_top_app;
 	char cmdline[MAX_GAME_NAME_LEN];
-	char *colon;
+	char *colon, *pkg;
 	int len;
 	bool matched;
 
-	len = get_cmdline(cw->task, cmdline, sizeof(cmdline) - 1);
-	put_task_struct(cw->task);
 	kfree(cw);
 
-	if (len <= 0)
+	/* Salida de top-app: solo restaurar si el que salió es el juego activo */
+	if (!is_top_app) {
+		unsigned int restore = 0;
+		bool should_restore = false;
+
+		mutex_lock(&game_lock);
+		if (game_active && active_game_task == task) {
+			restore = prev_kp_mode;
+			kp_game_drop_active_locked();
+			should_restore = true;
+		}
+		mutex_unlock(&game_lock);
+
+		put_task_struct(task);
+		if (should_restore) {
+			pr_info("kprofiles_game: game left top-app -> kp_mode=%u\n",
+				restore);
+			kp_game_apply_mode(restore);
+		}
 		return;
+	}
+
+	/* Entrada a top-app */
+	len = get_cmdline(task, cmdline, sizeof(cmdline) - 1);
+	if (len <= 0) {
+		put_task_struct(task);
+		return;
+	}
 	cmdline[len] = '\0';
 
-	/* Quitar sufijo de subproceso (ej: com.pkg:remote -> com.pkg) */
 	colon = strchr(cmdline, ':');
 	if (colon)
 		*colon = '\0';
+	pkg = strim(cmdline);
 
-	/* Ignorar overlays/servicios del sistema o procesos sin nombre de paquete */
-	if (!strcmp(cmdline, "com.android.systemui") ||
-	    !strcmp(cmdline, "system_server") ||
-	    !strchr(cmdline, '.'))
+	if (!pkg[0] || !strchr(pkg, '.') ||
+	    !strcmp(pkg, "com.android.systemui") ||
+	    !strcmp(pkg, "system_server")) {
+		put_task_struct(task);
 		return;
+	}
 
 	mutex_lock(&game_lock);
 	if (!game_auto_enabled) {
 		mutex_unlock(&game_lock);
+		put_task_struct(task);
 		return;
 	}
 
-	matched = kp_game_exists_locked(cmdline);
-	if (matched && !game_active) {
-		prev_kp_mode = kp_game_get_raw_mode();
-		game_active = true;
-		mutex_unlock(&game_lock);
-		kp_game_apply_mode(3);
-		return;
-	} else if (!matched && game_active) {
-		unsigned int restore = prev_kp_mode;
-		game_active = false;
-		mutex_unlock(&game_lock);
-		kp_game_apply_mode(restore);
-		return;
+	matched = kp_game_exists_locked(pkg);
+	if (matched) {
+		if (!game_active) {
+			unsigned int prev = kp_game_get_raw_mode();
+
+			prev_kp_mode = prev;
+			game_active = true;
+			get_task_struct(task);
+			WRITE_ONCE(active_game_task, task);
+			mutex_unlock(&game_lock);
+			put_task_struct(task);
+			pr_info("kprofiles_game: entered %s -> kp_mode=3 (prev=%u)\n",
+				pkg, prev);
+			kp_game_apply_mode(3);
+			return;
+		} else if (active_game_task != task) {
+			if (active_game_task)
+				put_task_struct(active_game_task);
+			get_task_struct(task);
+			WRITE_ONCE(active_game_task, task);
+		}
+	} else if (game_active && active_game_task) {
+		/* Si el juego activo murió sin pasar por cpuset_attach, limpiar */
+		if ((active_game_task->flags & PF_EXITING) ||
+		    !pid_alive(active_game_task)) {
+			unsigned int restore = prev_kp_mode;
+
+			kp_game_drop_active_locked();
+			mutex_unlock(&game_lock);
+			put_task_struct(task);
+			pr_info("kprofiles_game: active game exited -> kp_mode=%u\n",
+				restore);
+			kp_game_apply_mode(restore);
+			return;
+		}
 	}
 	mutex_unlock(&game_lock);
+	put_task_struct(task);
 }
 
-void kp_game_notify_top_app(struct task_struct *task)
+void kp_game_notify_cgroup(struct task_struct *task, bool is_top_app)
 {
 	struct kp_check_work *cw;
+	unsigned long delay;
 
 	if (!READ_ONCE(game_auto_enabled) || !task || !task->mm)
 		return;
 
-	/* Evaluar solo el hilo principal del proceso */
 	if (task->pid != task->tgid)
+		return;
+
+	/* Fast-path: al salir de top-app, solo importa si es el juego activo */
+	if (!is_top_app && task != READ_ONCE(active_game_task))
 		return;
 
 	cw = kmalloc(sizeof(*cw), GFP_ATOMIC);
@@ -254,10 +322,12 @@ void kp_game_notify_top_app(struct task_struct *task)
 
 	get_task_struct(task);
 	cw->task = task;
-	INIT_WORK(&cw->work, kp_game_work_fn);
-	schedule_work(&cw->work);
+	cw->is_top_app = is_top_app;
+	INIT_DELAYED_WORK(&cw->dwork, kp_game_work_fn);
+	delay = is_top_app ? msecs_to_jiffies(100) : 0;
+	schedule_delayed_work(&cw->dwork, delay);
 }
-EXPORT_SYMBOL_GPL(kp_game_notify_top_app);
+EXPORT_SYMBOL_GPL(kp_game_notify_cgroup);
 
 void kp_game_on_screen_off(void)
 {
@@ -267,7 +337,7 @@ void kp_game_on_screen_off(void)
 	mutex_lock(&game_lock);
 	was_active = game_active;
 	restore = prev_kp_mode;
-	game_active = false;
+	kp_game_drop_active_locked();
 	mutex_unlock(&game_lock);
 
 	if (was_active)
@@ -294,7 +364,8 @@ static ssize_t game_auto_store(struct kobject *kobj,
 	game_auto_enabled = val;
 	if (!val && game_active) {
 		unsigned int restore = prev_kp_mode;
-		game_active = false;
+
+		kp_game_drop_active_locked();
 		mutex_unlock(&game_lock);
 		kp_game_apply_mode(restore);
 		return count;
@@ -397,6 +468,7 @@ void kp_game_exit(struct kobject *kp_kobj)
 		sysfs_remove_group(kp_kobj, &kp_game_attr_group);
 
 	mutex_lock(&game_lock);
+	kp_game_drop_active_locked();
 	kp_game_clear_locked();
 	mutex_unlock(&game_lock);
 }
