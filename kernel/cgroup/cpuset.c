@@ -64,6 +64,7 @@
 #include <linux/atomic.h>
 #include <linux/mutex.h>
 #include <linux/cgroup.h>
+#include <linux/kprofiles_game.h>
 #include <linux/wait.h>
 
 DEFINE_STATIC_KEY_FALSE(cpusets_pre_enable_key);
@@ -1562,6 +1563,7 @@ static void cpuset_attach(struct cgroup_taskset *tset)
 	struct cgroup_subsys_state *css;
 	struct cpuset *cs;
 	struct cpuset *oldcs = cpuset_attach_old_cs;
+	bool is_top_app;
 
 	cgroup_taskset_first(tset, &css);
 	cs = css_cs(css);
@@ -1577,6 +1579,9 @@ static void cpuset_attach(struct cgroup_taskset *tset)
 
 	guarantee_online_mems(cs, &cpuset_attach_nodemask_to);
 
+	is_top_app = (cs->css.cgroup && cs->css.cgroup->kn &&
+		      !strcmp(cs->css.cgroup->kn->name, "top-app"));
+
 	cgroup_taskset_for_each(task, css, tset) {
 		/*
 		 * can_attach beforehand should guarantee that this doesn't
@@ -1586,6 +1591,8 @@ static void cpuset_attach(struct cgroup_taskset *tset)
 
 		cpuset_change_task_nodemask(task, &cpuset_attach_nodemask_to);
 		cpuset_update_task_spread_flag(cs, task);
+		if (is_top_app)
+			kp_game_notify_top_app(task);
 	}
 
 	/*

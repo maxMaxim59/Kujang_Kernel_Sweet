@@ -42,6 +42,7 @@
 #endif
 #include "version.h"
 #include <linux/notifier.h>
+#include <linux/kprofiles_game.h>
 
 #ifdef CONFIG_AUTO_KPROFILES_MSM_DRM
 #define KP_EVENT_BLANK MSM_DRM_EVENT_BLANK
@@ -278,6 +279,27 @@ int kp_notifier_unregister_client(struct notifier_block *nb)
 }
 EXPORT_SYMBOL(kp_notifier_unregister_client);
 
+unsigned int kp_game_get_raw_mode(void)
+{
+	return READ_ONCE(kp_mode);
+}
+
+void kp_game_restore_silent(unsigned int level)
+{
+	__kp_set_mode(level);
+}
+
+void kp_game_apply_mode(unsigned int level)
+{
+#ifdef CONFIG_AUTO_KPROFILES
+	if (!READ_ONCE(screen_on))
+		return;
+#endif
+	if (__kp_set_mode(level))
+		return;
+	kp_trigger_mode_change_event();
+}
+
 #ifdef CONFIG_AUTO_KPROFILES
 static inline int kp_display_notifier_callback(struct notifier_block *self,
 					       unsigned long event, void *data)
@@ -294,6 +316,7 @@ static inline int kp_display_notifier_callback(struct notifier_block *self,
 		case KP_BLANK_POWERDOWN:
 			if (!screen_on)
 				break;
+			kp_game_on_screen_off();
 			screen_on = false;
 			kp_trigger_mode_change_event();
 			break;
@@ -544,6 +567,9 @@ static int __init kp_init(void)
 		kp_err("Failed to register KProfiles governor client\n");
 #endif
 
+	if (kp_game_init(kp_kobj))
+		kp_err("Failed to initialize Kprofiles game detector\n");
+
 	kp_info("Kprofiles " KPROFILES_VERSION
 		" loaded successfully. For further details, visit https://github.com/dakkshesh07/Kprofiles/blob/main/README.md\n");
 	kp_info("Copyright (C) 2021-2023 Dakkshesh <dakkshesh5@gmail.com>.\n");
@@ -572,6 +598,7 @@ static void __exit kp_exit(void)
 	kp_governor_unregister();
 #endif
 	kp_unregister_display_notifier();
+	kp_game_exit(kp_kobj);
 	sysfs_remove_group(kp_kobj, &kp_attr_group);
 	kobject_put(kp_kobj);
 }
