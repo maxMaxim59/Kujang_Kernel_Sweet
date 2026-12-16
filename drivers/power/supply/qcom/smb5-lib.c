@@ -3238,6 +3238,33 @@ int smblib_set_prop_system_temp_level(struct smb_charger *chg,
 
 	chg->system_temp_level = val->intval;
 
+	/*
+	 * ColorOS 17 raises the thermal level early and the stock clamp then
+	 * throttles or cuts charging while the pack is still cool. Gate the
+	 * level on the real battery temperature instead: full speed below
+	 * 39.0C, smooth ramp above 40.5C, top level at 43.5C.
+	 */
+	if (batt_temp.intval < 390 && chg->system_temp_level > 2) {
+		chg->system_temp_level = 2;
+	} else if (batt_temp.intval < 405 && chg->system_temp_level > 5) {
+		chg->system_temp_level = 5;
+	} else if (batt_temp.intval >= 435) {
+		int min_lvl = chg->thermal_levels > 1 ? chg->thermal_levels - 1 : 0;
+
+		if (chg->system_temp_level < min_lvl)
+			chg->system_temp_level = min_lvl;
+	} else if (batt_temp.intval >= 420) {
+		int min_lvl = min(13, chg->thermal_levels - 1);
+
+		if (chg->system_temp_level < min_lvl)
+			chg->system_temp_level = min_lvl;
+	} else if (batt_temp.intval >= 405) {
+		int min_lvl = min(10, chg->thermal_levels - 1);
+
+		if (chg->system_temp_level < min_lvl)
+			chg->system_temp_level = min_lvl;
+	}
+
 	if (!chg->use_bq_pump) {
 		if (chg->system_temp_level >= (chg->thermal_levels - 1)) {
 			if (!chg->cp_disable_votable)
@@ -10291,11 +10318,74 @@ static ssize_t bcc_current_store(struct device *dev,
 }
 static DEVICE_ATTR(bcc_current, 0664, bcc_current_show, bcc_current_store);
 
+/*
+ * ColorOS 17 bypass charging: once the pack reaches the threshold the
+ * charger feeds the system directly instead of charging the battery.
+ *   0 = off, 1 = one-shot (auto-off when the cable is unplugged), 2 = persistent
+ */
+int oplus_bypass_chg_enable;
+int oplus_bypass_threshold = 80;
+int oplus_bypass_active;
+
+static ssize_t bypass_chg_enable_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\n", oplus_bypass_chg_enable);
+}
+
+static ssize_t bypass_chg_enable_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	int val;
+
+	if (kstrtoint(buf, 10, &val) == 0 && val >= 0 && val <= 2) {
+		oplus_bypass_chg_enable = val;
+		if (!val)
+			oplus_bypass_active = 0;
+		oplus_notify_batt_psy();
+	}
+
+	return count;
+}
+static DEVICE_ATTR(bypass_chg_enable, 0664,
+		bypass_chg_enable_show, bypass_chg_enable_store);
+
+static ssize_t bypass_threshold_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\n", oplus_bypass_threshold);
+}
+
+static ssize_t bypass_threshold_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	int val;
+
+	if (kstrtoint(buf, 10, &val) == 0 && val >= 20 && val <= 100) {
+		oplus_bypass_threshold = val;
+		oplus_notify_batt_psy();
+	}
+
+	return count;
+}
+static DEVICE_ATTR(bypass_threshold, 0664,
+		bypass_threshold_show, bypass_threshold_store);
+
+static ssize_t bypass_status_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d\n", oplus_bypass_active);
+}
+static DEVICE_ATTR(bypass_status, 0444, bypass_status_show, NULL);
+
 static struct attribute *oplus_batt_attrs[] = {
 	&dev_attr_mmi_charging_enable.attr,
 	&dev_attr_stop_charging_enable.attr,
 	&dev_attr_cool_down.attr,
 	&dev_attr_bcc_current.attr,
+	&dev_attr_bypass_chg_enable.attr,
+	&dev_attr_bypass_threshold.attr,
+	&dev_attr_bypass_status.attr,
 	NULL,
 };
 

@@ -76,7 +76,7 @@ enum pm_state {
 #define PD_UNVERIFED_CURRENT_HIGH       5600000
 #define MAX_THERMAL_LEVEL			13
 /* jeita related */
-#define JEITA_WARM_THR			480
+#define JEITA_WARM_THR			440
 #define JEITA_COOL_THR			100
 
 #define PDO_MAX_NUM			7

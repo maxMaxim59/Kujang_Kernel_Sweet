@@ -843,13 +843,13 @@ static int psy_chg_get_ti_fault_status(struct ln8000_info *info)
              (info->tbus_tbat_fault << BUS_THERM_FAULT_SHIFT) | 
              (info->tdie_fault << DIE_THERM_FAULT_SHIFT));
 
-    if (info->volt_qual == 0) {
+    if (info->volt_qual == 0 && info->chg_en) {
         fault  |= ((1 << BAT_OVP_FAULT_SHIFT) | 
                    (1 << BUS_OVP_FAULT_SHIFT));
     }
 
     if (fault) {
-        ln_info("fault=0x%x\n", fault);
+        ln_dbg("fault=0x%x\n", fault);
     }
 
     return fault;
@@ -903,7 +903,7 @@ static int ln8000_charger_get_property(struct power_supply *psy,
         } else {
             ln8000_get_adc_data(info, LN8000_ADC_CH_TSBAT, &info->tbat_uV);
             val->intval = info->tbat_uV;
-            ln_info("ti_battery_temperature: adc_tbat=%d\n", val->intval);
+            ln_dbg("ti_battery_temperature: adc_tbat=%d\n", val->intval);
         }
         break;
     case POWER_SUPPLY_PROP_TI_BUS_VOLTAGE:
@@ -920,13 +920,13 @@ static int ln8000_charger_get_property(struct power_supply *psy,
         } else {
             ln8000_get_adc_data(info, LN8000_ADC_CH_TSBUS, &info->tbus_uV);
             val->intval = info->tbus_uV;
-            ln_info("ti_bus_temperature: adc_tbus=%d\n", val->intval);
+            ln_dbg("ti_bus_temperature: adc_tbus=%d\n", val->intval);
         }
         break;
     case POWER_SUPPLY_PROP_TI_DIE_TEMPERATURE:
         ln8000_get_adc_data(info, LN8000_ADC_CH_DIETEMP, &info->tdie_dC);
         val->intval = info->tdie_dC;
-        ln_info("ti_die_temperature: adc_tdie=%d\n", val->intval);
+        ln_dbg("ti_die_temperature: adc_tdie=%d\n", val->intval);
         break;
     case POWER_SUPPLY_PROP_TI_ALARM_STATUS:
         val->intval = psy_chg_get_ti_alarm_status(info);
@@ -940,8 +940,11 @@ static int ln8000_charger_get_property(struct power_supply *psy,
                        /* ln8000 not support ibat_reg, we are can be ibus_reg */
                        (info->iin_regulated << IBAT_REG_STATUS_SHIFT));
         if (val->intval) {
-            ln_info("ti_reg_status: intavl=0x%x\n", val->intval);
+            ln_dbg("ti_reg_status: intavl=0x%x\n", val->intval);
         }
+        break;
+    case POWER_SUPPLY_PROP_TI_SET_BUS_PROTECTION_FOR_QC3:
+        val->intval = 0;
         break;
     case POWER_SUPPLY_PROP_MODEL_NAME:
         val->strval = "bq2597x-standalone";
