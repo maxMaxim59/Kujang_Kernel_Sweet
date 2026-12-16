@@ -20,6 +20,9 @@ jobs:
       - name: ⏰ Prepare Environment
         run: |
           sudo ln -sf /usr/share/zoneinfo/America/Argentina/Buenos_Aires /etc/localtime
+          # El runner trae el repo de packages.microsoft.com, que ahora responde
+          # 403 y hace fallar apt update. Lo eliminamos antes de actualizar.
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure*
           sudo apt update -y
           sudo apt install -y bc cpio flex bison git python-is-python3 tar aria2 perl wget curl lz4 libssl-dev libxml2
 
