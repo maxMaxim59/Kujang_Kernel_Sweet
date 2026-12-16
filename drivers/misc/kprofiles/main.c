@@ -407,24 +407,25 @@ static struct kobj_attribute kp_mode_attribute =
 	__ATTR(kp_mode, 0664, kp_mode_show, kp_mode_store);
 
 /*
- * KProfiles -> CPU governor mapping.
+ * KProfiles -> CPU governor mapping (per-cluster).
  *
- * Disabled leaves the ROM's default governor in place. The other modes
- * select their governor explicitly, so a transition such as
- * Performance -> Balanced cannot leave the previous governor active.
- *
- * All transitions must be deterministic: a toggle from Performance
- * (vorpal) to any lower mode has to restore the ROM default governor.
- * Modes 0/1 use the ROM default (schedutil); Balanced uses vorpal without gaming mode.
- * Screen-off is handled separately in kp_switch_governors().
- *
- *   0 (Disabled)   -> schedutil (ROM default)
- *   1 (Battery)    -> schedutil (ROM default, smooth)
- *   2 (Balanced)   -> vorpal (gaming mode off)
- *   3 (Performance)-> vorpal
+ * sweet / SM7150: cpu0-5 = Kryo Silver (A55), cpu6-7 = Kryo Gold (A76).
+ * Disabled/Battery restore the ROM default (schedutil) on both clusters.
+ * Balanced    -> little: moonbeam, big: vorpal (gaming mode off).
+ * Performance -> little: schedutil, big: vorpal (gaming mode on).
+ * Screen-off drops both clusters to powersave.
  */
 #ifdef CONFIG_CPU_FREQ
-static const char *kp_governor_map[] = {
+#define KP_BIG_CPU_START 6
+
+static const char *kp_governor_map_little[] = {
+	[0] = "schedutil",
+	[1] = "schedutil",
+	[2] = "moonbeam",
+	[3] = "schedutil",
+};
+
+static const char *kp_governor_map_big[] = {
 	[0] = "schedutil",
 	[1] = "schedutil",
 	[2] = "vorpal",
@@ -434,9 +435,9 @@ static const char *kp_governor_map[] = {
 static void kp_switch_governors(unsigned int mode)
 {
 	unsigned int cpu;
-	const char *gov;
+	const char *little_gov, *big_gov;
 
-	if (mode >= ARRAY_SIZE(kp_governor_map))
+	if (mode >= ARRAY_SIZE(kp_governor_map_little))
 		return;
 
 #ifdef CONFIG_CPU_FREQ_GOV_VORPAL
@@ -448,26 +449,23 @@ static void kp_switch_governors(unsigned int mode)
 	vorpal_set_gaming_mode(mode == 3 ? 1 : 0);
 #endif
 
-	/*
-	 * Disabled/Battery/Balanced: leave the governor alone. The ROM's
-	 * default (e.g. reflex, schedutil, ...) is whatever the device tree
-	 * or init script sets at boot.
-	 */
-	gov = kp_governor_map[mode];
+	little_gov = kp_governor_map_little[mode];
+	big_gov = kp_governor_map_big[mode];
 #ifdef CONFIG_AUTO_KPROFILES
 	/*
 	 * Screen-off always drops to powersave regardless of the selected
 	 * profile. Battery itself stays on the ROM governor while the screen
 	 * is on (no 300 MHz lock), but standby still saves power.
 	 */
-	if (!screen_on && auto_kp)
-		gov = "powersave";
+	if (!screen_on && auto_kp) {
+		little_gov = "powersave";
+		big_gov = "powersave";
+	}
 #endif
-	if (!gov)
-		return;
 
 	for_each_cpu(cpu, cpu_possible_mask) {
 		struct cpufreq_policy *pol;
+		const char *gov = (cpu >= KP_BIG_CPU_START) ? big_gov : little_gov;
 
 		if (!cpu_online(cpu))
 			continue;
