@@ -136,7 +136,7 @@ enum print_reason {
 #define QC3P5_DP_RAPIDLY_TUNE_PULSE		10
 #define HIGH_NUM_PULSE_THR			12
 
-#define PD_UNVERIFED_CURRENT		4800000
+#define PD_UNVERIFED_CURRENT		6000000
 #define PD_UNVERIFED_VOLTAGE		4450000
 /* thermal micros */
 #define MAX_TEMP_LEVEL		16
