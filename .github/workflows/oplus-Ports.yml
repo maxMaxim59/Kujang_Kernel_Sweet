@@ -1,4 +1,4 @@
-name: Kujang Kernel
+name: Umbral Kernel
 
 on:
   workflow_dispatch:
@@ -93,7 +93,7 @@ jobs:
       - name: 💾 Upload Config
         uses: actions/upload-artifact@v7
         with:
-          name: oplus-Ports_Config_${{ matrix.build_type }}-${{ env.BUILD_TIME }}
+          name: Umbral_Config_${{ matrix.build_type }}-${{ env.BUILD_TIME }}
           path: out/sweet_defconfig.txt
 
       - name: 📦 Build 90Hz DTBO
@@ -134,7 +134,7 @@ jobs:
       - name: 📂 Prepare AnyKernel3
         run: |
           git clone --depth=1 -b Kujang-Kernel https://github.com/Kujang-Kernel/Anykernel3.git AnyKernel3
-          sed -i "s/^kernel.string=.*/kernel.string=oplus-Ports Kernel by MaxMaxim59/" AnyKernel3/anykernel.sh
+          sed -i "s/^kernel.string=.*/kernel.string=Umbral Kernel by MaxMaxim59/" AnyKernel3/anykernel.sh
 
           cp out/arch/arm64/boot/Image.gz AnyKernel3/
           cp out/arch/arm64/boot/dtbo.img AnyKernel3/
@@ -142,12 +142,12 @@ jobs:
 
           cp "$RUNNER_TEMP/dtbo-90hz.img" AnyKernel3/dtbo-90hz.img
 
-          (cd AnyKernel3 && zip -r "../oplus-Ports-MaxMaxim59_${{ matrix.build_type }}-${{ github.ref_name }}-${BUILD_TIME}.zip" . -x ".git/*")
+          (cd AnyKernel3 && zip -r "../Umbral-MaxMaxim59_${{ matrix.build_type }}-${{ github.ref_name }}-${BUILD_TIME}.zip" . -x ".git/*")
 
       - name: 📤 Upload Flashable ZIP
         uses: actions/upload-artifact@v7
         with:
-          name: oplus-Ports-MaxMaxim59_${{ matrix.build_type }}-${{ github.ref_name }}-${{ env.BUILD_TIME }}
+          name: Umbral-MaxMaxim59_${{ matrix.build_type }}-${{ github.ref_name }}-${{ env.BUILD_TIME }}
           path: oplus-Ports-*.zip
           if-no-files-found: error
 
@@ -166,7 +166,7 @@ jobs:
       - name: 📥 Download build artifacts
         uses: actions/download-artifact@v7
         with:
-          pattern: oplus-Ports-MaxMaxim59_*
+          pattern: Umbral-MaxMaxim59_*
           path: artifacts
 
       - name: 🔖 Create release
@@ -176,7 +176,7 @@ jobs:
           TAG="build-$(TZ=America/Argentina/Buenos_Aires date '+%d%m%Y-%H%M')"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           find artifacts -name '*.zip' -exec sha256sum {} + > SHA256SUMS.txt
-          gh release create "$TAG" --title "Kujang Kernel $TAG" --repo "$GITHUB_REPOSITORY" --generate-notes artifacts/*/*.zip SHA256SUMS.txt
+          gh release create "$TAG" --title "Umbral Kernel $TAG" --repo "$GITHUB_REPOSITORY" --generate-notes artifacts/*/*.zip SHA256SUMS.txt
 
       - name: 📲 Notify Telegram
         env:
@@ -189,7 +189,7 @@ jobs:
           fi
           REL="https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
           ZIPLIST=$(find artifacts -name '*.zip' -printf '%f\n')
-          MSG="Nueva build de Kujang Kernel lista: $TAG
+          MSG="Nueva build de Umbral Kernel lista: $TAG
 
 Descarga directa:
 $REL
