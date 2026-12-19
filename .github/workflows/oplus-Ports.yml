@@ -9,7 +9,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build_type: [KSU-AOSP, Non-KSU]
+        include:
+          - build_type: KSU-AOSP
+            variant: oplus
+          - build_type: KSU-HyperOS
+            variant: hyperos
+          - build_type: Non-KSU
+            variant: oplus
 
     steps:
       - name: 🔄 Checkout Code
@@ -43,6 +49,14 @@ jobs:
           echo "CLANG_PATH=$GITHUB_WORKSPACE/clang" >> "$GITHUB_ENV"
           echo "GCC64_PATH=$GITHUB_WORKSPACE/gcc64" >> "$GITHUB_ENV"
           echo "GCC32_PATH=$GITHUB_WORKSPACE/gcc32" >> "$GITHUB_ENV"
+
+      - name: 🌀 HyperOS variant patches
+        if: matrix.variant == 'hyperos'
+        run: |
+          git apply .github/hyperos/hyperos4-dtbo-universal.patch
+          git apply .github/hyperos/hyperos4-jeita-stock.patch
+          git apply .github/hyperos/hyperos4-jeita-fvclamp.patch
+          git apply .github/hyperos/hyperos4-config.patch
 
       - name: 🥷 Setup NoMount
         run: |
@@ -109,6 +123,11 @@ jobs:
           cp "$RUNNER_TEMP/dtbo-stock.img" out/arch/arm64/boot/dtbo.img
 
           git apply -R arch/arm64/boot/dts/qcom/90hz-dtbo.patch
+
+      - name: 🎚 Use 90Hz DTBO as default (HyperOS)
+        if: matrix.variant == 'hyperos'
+        run: |
+          cp "$RUNNER_TEMP/dtbo-90hz.img" out/arch/arm64/boot/dtbo.img
 
       - name: 📂 Prepare AnyKernel3
         run: |
