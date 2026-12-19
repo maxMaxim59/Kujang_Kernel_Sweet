@@ -1,4 +1,4 @@
-name: oplus-Ports
+name: Kujang Kernel
 
 on:
   workflow_dispatch:
@@ -16,6 +16,8 @@ jobs:
             variant: hyperos
           - build_type: Non-KSU
             variant: oplus
+          - build_type: Non-KSU-HyperOS
+            variant: hyperos
 
     steps:
       - name: 🔄 Checkout Code
@@ -64,7 +66,7 @@ jobs:
 
 
       - name: "🔧 Non-KSU - disable KSU"
-        if: matrix.build_type == 'Non-KSU'
+        if: startsWith(matrix.build_type, 'Non-KSU')
         run: |
           sed -i 's/^CONFIG_KSU=y$/# CONFIG_KSU is not set/' arch/arm64/configs/vendor/sweet_defconfig
           sed -i '/^CONFIG_KSU_SUSFS/d' arch/arm64/configs/vendor/sweet_defconfig
@@ -150,3 +152,57 @@ jobs:
           if-no-files-found: error
 
 
+
+  Release:
+    needs: Reforging
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: 🔄 Checkout Code
+        uses: actions/checkout@v7
+
+      - name: 📥 Download build artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: oplus-Ports-MaxMaxim59_*
+          path: artifacts
+
+      - name: 🔖 Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-$(TZ=America/Argentina/Buenos_Aires date '+%d%m%Y-%H%M')"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          find artifacts -name '*.zip' -exec sha256sum {} + > SHA256SUMS.txt
+          gh release create "$TAG" --title "Kujang Kernel $TAG" --repo "$GITHUB_REPOSITORY" --generate-notes artifacts/*/*.zip SHA256SUMS.txt
+
+      - name: 📲 Notify Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Secrets de Telegram no configurados, salto el aviso."
+            exit 0
+          fi
+          REL="https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          ZIPLIST=$(find artifacts -name '*.zip' -printf '%f\n')
+          MSG="Nueva build de Kujang Kernel lista: $TAG
+
+Descarga directa:
+$REL
+
+Assets:
+$ZIPLIST
+
+Managers KSU compatibles (nuestro kernel es multi-manager):
+- FinaSU: https://github.com/LyraVoid/FinaSU/releases
+- KernelSU oficial: https://github.com/tiann/KernelSU/releases
+- KernelSU-Next: https://github.com/KernelSU-Next/KernelSU-Next/releases
+- SukiSU-Nova: https://github.com/SukiSU-Nova/SukiSU-Nova/releases
+- KazeSU: https://github.com/KazeSU/KazeSU/releases
+- BakaSU (original): https://nightly.link/Baka-SU/BakaSU/workflows/build-manager/main/Manager-release.zip
+- BakaSU (spoofed): https://nightly.link/Baka-SU/BakaSU/workflows/build-manager/main/Spoofed-Manager-release.zip"
+          curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$MSG"
