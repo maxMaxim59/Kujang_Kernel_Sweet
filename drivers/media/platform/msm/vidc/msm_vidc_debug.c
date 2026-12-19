@@ -11,7 +11,7 @@
  *
  */
 
-#ifdef CONFIG_DEBUG_KERNEL
+#if defined(CONFIG_DEBUG_KERNEL) || defined(CONFIG_TRACING)
 #define CREATE_TRACE_POINTS
 #endif
 #define MAX_SSR_STRING_LEN 10
