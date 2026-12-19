@@ -190,20 +190,5 @@ jobs:
           fi
           REL="https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
           ZIPLIST=$(find artifacts -name '*.zip' -printf '%f\n')
-          MSG="Nueva build de Umbral Kernel lista: $TAG
-
-Descarga directa:
-$REL
-
-Assets:
-$ZIPLIST
-
-Managers KSU compatibles (nuestro kernel es multi-manager):
-- FinaSU: https://github.com/LyraVoid/FinaSU/releases
-- KernelSU oficial: https://github.com/tiann/KernelSU/releases
-- KernelSU-Next: https://github.com/KernelSU-Next/KernelSU-Next/releases
-- SukiSU-Nova: https://github.com/SukiSU-Nova/SukiSU-Nova/releases
-- KazeSU: https://github.com/KazeSU/KazeSU/releases
-- BakaSU (original): https://nightly.link/Baka-SU/BakaSU/workflows/build-manager/main/Manager-release.zip
-- BakaSU (spoofed): https://nightly.link/Baka-SU/BakaSU/workflows/build-manager/main/Spoofed-Manager-release.zip"
+          MSG=$(printf 'Nueva build de Umbral Kernel lista: %s\n\nDescarga directa:\n%s\n\nAssets:\n%s\n\nManagers KSU compatibles (nuestro kernel es multi-manager):\n- FinaSU: https://github.com/LyraVoid/FinaSU/releases\n- KernelSU oficial: https://github.com/tiann/KernelSU/releases\n- KernelSU-Next: https://github.com/KernelSU-Next/KernelSU-Next/releases\n- SukiSU-Nova: https://github.com/SukiSU-Nova/SukiSU-Nova/releases\n- KazeSU: https://github.com/KazeSU/KazeSU/releases\n- BakaSU (original): https://nightly.link/Baka-SU/BakaSU/workflows/build-manager/main/Manager-release.zip\n- BakaSU (spoofed): https://nightly.link/Baka-SU/BakaSU/workflows/build-manager/main/Spoofed-Manager-release.zip\n' "$TAG" "$REL" "$ZIPLIST")
           curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$MSG"
