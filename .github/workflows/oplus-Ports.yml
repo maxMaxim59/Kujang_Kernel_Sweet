@@ -10,13 +10,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - build_type: KSU-AOSP
+          - build_type: Oplus-KSU
             variant: oplus
-          - build_type: KSU-HyperOS
+          - build_type: HyperOS-KSU
             variant: hyperos
-          - build_type: Non-KSU
+          - build_type: Oplus-NoKSU
             variant: oplus
-          - build_type: Non-KSU-HyperOS
+          - build_type: HyperOS-NoKSU
             variant: hyperos
 
     steps:
@@ -66,7 +66,7 @@ jobs:
 
 
       - name: "🔧 Non-KSU - disable KSU"
-        if: startsWith(matrix.build_type, 'Non-KSU')
+        if: contains(matrix.build_type, 'NoKSU')
         run: |
           sed -i 's/^CONFIG_KSU=y$/# CONFIG_KSU is not set/' arch/arm64/configs/vendor/sweet_defconfig
           sed -i '/^CONFIG_KSU_SUSFS/d' arch/arm64/configs/vendor/sweet_defconfig
@@ -134,7 +134,8 @@ jobs:
       - name: 📂 Prepare AnyKernel3
         run: |
           git clone --depth=1 -b Kujang-Kernel https://github.com/Kujang-Kernel/Anykernel3.git AnyKernel3
-          sed -i "s/^kernel.string=.*/kernel.string=Umbral Kernel by MaxMaxim59/" AnyKernel3/anykernel.sh
+          sed -i "s/^kernel.string=.*/kernel.string=Umbral Kernel by MaxMaxim59 (fork de Kujang Kernel by @Kujang_Project)/" AnyKernel3/anykernel.sh
+          sed -i "/^kernel.string=/a ui_print \"  Creditos al dev original: Kujang Kernel (@Kujang_Project)\"" AnyKernel3/anykernel.sh
 
           cp out/arch/arm64/boot/Image.gz AnyKernel3/
           cp out/arch/arm64/boot/dtbo.img AnyKernel3/
@@ -142,13 +143,13 @@ jobs:
 
           cp "$RUNNER_TEMP/dtbo-90hz.img" AnyKernel3/dtbo-90hz.img
 
-          (cd AnyKernel3 && zip -r "../Umbral-MaxMaxim59_${{ matrix.build_type }}-${{ github.ref_name }}-${BUILD_TIME}.zip" . -x ".git/*")
+          (cd AnyKernel3 && zip -r "../Umbral_${{ matrix.build_type }}_${BUILD_TIME}.zip" . -x ".git/*")
 
       - name: 📤 Upload Flashable ZIP
         uses: actions/upload-artifact@v7
         with:
-          name: Umbral-MaxMaxim59_${{ matrix.build_type }}-${{ github.ref_name }}-${{ env.BUILD_TIME }}
-          path: oplus-Ports-*.zip
+          name: Umbral_${{ matrix.build_type }}-${{ env.BUILD_TIME }}
+          path: Umbral_*.zip
           if-no-files-found: error
 
 
@@ -166,7 +167,7 @@ jobs:
       - name: 📥 Download build artifacts
         uses: actions/download-artifact@v7
         with:
-          pattern: Umbral-MaxMaxim59_*
+          pattern: Umbral_*
           path: artifacts
 
       - name: 🔖 Create release
