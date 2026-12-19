@@ -1,0 +1,18 @@
+diff --git a/drivers/power/supply/qcom/step-chg-jeita.c b/drivers/power/supply/qcom/step-chg-jeita.c
+--- a/drivers/power/supply/qcom/step-chg-jeita.c
++++ b/drivers/power/supply/qcom/step-chg-jeita.c
+@@ -1080,6 +1080,14 @@
+ 	}
+ 
+ set_jeita_fv:
++	/* Warm pack: drop float to 4.35V, and never float above 4.45V.
++	 * Without this cap vbat hits the 4.46V overcharge cut and the
++	 * charger loops disconnect/reconnect (seen on HyperOS at ~68%).
++	 */
++	if (temp >= 435 && (fv_uv == 0 || fv_uv > 4350000))
++		fv_uv = 4350000;
++	else if (fv_uv > 4450000)
++		fv_uv = 4450000;
+ 	vote(chip->fv_votable, JEITA_VOTER, fv_uv ? true : false, fv_uv);
+ 
+ update_time:

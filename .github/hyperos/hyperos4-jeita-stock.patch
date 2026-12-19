@@ -1,0 +1,39 @@
+diff --git a/drivers/power/supply/qcom/step-chg-jeita.c b/drivers/power/supply/qcom/step-chg-jeita.c
+--- a/drivers/power/supply/qcom/step-chg-jeita.c
++++ b/drivers/power/supply/qcom/step-chg-jeita.c
+@@ -900,22 +900,6 @@
+ 			vote(chg_disable_votable, BATT_HOT_SHUTDOWN_TEMP_VOTER, false, 0);
+ 	}
+ 
+-	/*
+-	 * Progressive cool-charging cap: keep the full 33W band only while
+-	 * the pack stays cool, then step the current down so gaming and
+-	 * casting do not stack charging heat on top of SoC heat.
+-	 */
+-	if (fcc_ua > 0) {
+-		if (temp >= 435 && fcc_ua > 600000)
+-			fcc_ua = 600000;
+-		else if (temp >= 425 && fcc_ua > 1200000)
+-			fcc_ua = 1200000;
+-		else if (temp >= 415 && fcc_ua > 2200000)
+-			fcc_ua = 2200000;
+-		else if (temp >= 400 && fcc_ua > 3500000)
+-			fcc_ua = 3500000;
+-	}
+-
+ 	if (!chip->fcc_votable)
+ 		chip->fcc_votable = find_votable("FCC");
+ 	if (!chip->fcc_votable)
+@@ -1096,12 +1080,6 @@
+ 	}
+ 
+ set_jeita_fv:
+-	/* Warm pack: drop float to 4.35V, and never float above 4.45V */
+-	if (temp >= 435 && (fv_uv == 0 || fv_uv > 4350000))
+-		fv_uv = 4350000;
+-	else if (fv_uv > 4450000)
+-		fv_uv = 4450000;
+-
+ 	vote(chip->fv_votable, JEITA_VOTER, fv_uv ? true : false, fv_uv);
+ 
+ update_time:
