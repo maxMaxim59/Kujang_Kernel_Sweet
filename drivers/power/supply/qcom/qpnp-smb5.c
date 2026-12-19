@@ -1249,6 +1249,14 @@ static int smb5_usb_get_prop(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_CURRENT_MAX:
 		val->intval = get_effective_result(chg->usb_icl_votable);
+		if (chg->use_bq_pump &&
+		    val->intval == MAIN_CHARGER_STOP_ICL) {
+			int cp_icl_ua = 0;
+
+			if (!smblib_get_charge_current(chg, &cp_icl_ua) &&
+			    cp_icl_ua > MAIN_CHARGER_STOP_ICL)
+				val->intval = cp_icl_ua;
+		}
 		break;
 	case POWER_SUPPLY_PROP_TYPE:
 		val->intval = chg->usb_psy_desc.type;
