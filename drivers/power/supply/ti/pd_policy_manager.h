@@ -74,7 +74,7 @@ enum pm_state {
 #define NON_VERIFIED_PPS_FCC_MAX		3000
 #define PD_UNVERIFED_CURRENT_LOW        4300000
 #define PD_UNVERIFED_CURRENT_HIGH       5600000
-#define MAX_THERMAL_LEVEL			13
+#define MAX_THERMAL_LEVEL			14
 /* jeita related */
 #define JEITA_WARM_THR			440
 #define JEITA_COOL_THR			100

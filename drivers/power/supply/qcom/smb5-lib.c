@@ -3238,30 +3238,27 @@ int smblib_set_prop_system_temp_level(struct smb_charger *chg,
 
 	chg->system_temp_level = val->intval;
 
-	/*
-	 * ColorOS 17 raises the thermal level early and the stock clamp then
-	 * throttles or cuts charging while the pack is still cool. Gate the
-	 * level on the real battery temperature instead: full speed below
-	 * 39.0C, smooth ramp above 40.5C, top level at 43.5C.
-	 */
-	if (batt_temp.intval < 390 && chg->system_temp_level > 2) {
-		chg->system_temp_level = 2;
-	} else if (batt_temp.intval < 405 && chg->system_temp_level > 5) {
-		chg->system_temp_level = 5;
-	} else if (batt_temp.intval >= 435) {
-		int min_lvl = chg->thermal_levels > 1 ? chg->thermal_levels - 1 : 0;
+	{
+		int max_lvl = chg->thermal_levels > 1 ? chg->thermal_levels - 1 : 0;
+		int min_lvl = 0;
 
-		if (chg->system_temp_level < min_lvl)
-			chg->system_temp_level = min_lvl;
-	} else if (batt_temp.intval >= 420) {
-		int min_lvl = min(13, chg->thermal_levels - 1);
+		if (batt_temp.intval < 390) {
+			max_lvl = min(3, max_lvl);
+		} else if (batt_temp.intval < 410) {
+			max_lvl = min(6, max_lvl);
+		} else if (batt_temp.intval < 425) {
+			min_lvl = batt_temp.intval >= 415 ? min(7, max_lvl) : 0;
+			max_lvl = min(9, max_lvl);
+		} else if (batt_temp.intval < 440) {
+			min_lvl = min(10, max_lvl);
+			max_lvl = min(12, max_lvl);
+		} else {
+			min_lvl = min(14, max_lvl);
+		}
 
-		if (chg->system_temp_level < min_lvl)
-			chg->system_temp_level = min_lvl;
-	} else if (batt_temp.intval >= 405) {
-		int min_lvl = min(10, chg->thermal_levels - 1);
-
-		if (chg->system_temp_level < min_lvl)
+		if (chg->system_temp_level > max_lvl)
+			chg->system_temp_level = max_lvl;
+		else if (chg->system_temp_level < min_lvl)
 			chg->system_temp_level = min_lvl;
 	}
 
